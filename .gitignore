@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+.idea/
+.vscode/
+*.iml
+*.log
+.env*
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+/service-usage.json
