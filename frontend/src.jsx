@@ -216,8 +216,20 @@ function App() {
       {meta && <span>Historical snapshot · Through {date(meta.maxDate)}, {meta.maxDate.slice(0,4)}</span>}
     </header>
     {meta && <div className="controls panel">
-      <label>Service<select value={filters.service || ''} onChange={e=>select(e.target.value)}>
-        <option value="">All services</option>{meta.services.map(s=><option key={s}>{s}</option>)}</select></label>
+      <label className="service-filter">Service
+        <span className="service-picker">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+            {[1,9].flatMap(x=>[1,9].map(y=><rect key={x+'-'+y} x={x} y={y} width="5.5" height="5.5" rx="1.3"/>))}
+          </svg>
+          <select value={filters.service || ''} onChange={e=>select(e.target.value)}>
+            <option value="">All services</option>
+            {meta.services.map(s=><option key={s}>{s}</option>)}
+          </select>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m4 6 4 4 4-4"/>
+          </svg>
+        </span>
+      </label>
       <label>From<input type="date" min={meta.minDate} max={filters.to || meta.maxDate}
         value={filters.from || meta.minDate} onChange={e=>apply({...filters,from:e.target.value})}/></label>
       <label>To<input type="date" min={filters.from || meta.minDate} max={meta.maxDate}
