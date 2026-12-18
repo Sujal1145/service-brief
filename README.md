@@ -1,42 +1,38 @@
 # Service Brief
 
-Local, read-only dashboard for the October 1–30, 2026 snapshot. Start with the weekly change, then select a service and expand **Daily observations** to investigate.
+Service Brief helps an operations lead decide which service to investigate first each morning. It ranks services by failed requests and flags the largest qualifying rise in error rate in a historical snapshot from October 1–30, 2026.
 
-## Run
+## Run locally
 
-Install a JDK (Java 21 target), Node.js 24.18.0 and npm 12.0.2 on PATH. The Maven 3.9.16 wrapper downloads Maven and dependencies on first use. Allow internet access to Maven Central and the npm registry. Run from the repository root.
+Install a JDK supporting Java 21, Node.js 24.18.0 and npm 12.0.2 on your PATH. The project targets Java 21. The Windows 11 review used JDK 25.0.3. The first run needs access to Maven Central and the npm registry.
 
-| Platform | Start | Test |
+From the repository root, run the start command for your platform.
+
+| Platform | Start | Run tests |
 | --- | --- | --- |
 | Windows PowerShell | `.\mvnw.cmd spring-boot:run` | `.\mvnw.cmd test` |
-| macOS / Linux | `./mvnw spring-boot:run` | `./mvnw test` |
+| macOS or Linux | `./mvnw spring-boot:run` | `./mvnw test` |
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080). Stop with Ctrl+C. Maven runs `npm ci` and Vite before compilation. Spring Boot 3.3.5 serves the built React assets and JSON on the same port. No database or separate frontend server is needed.
+Open [Service Brief](http://127.0.0.1:8080/) and stop the server with Ctrl+C. The Maven 3.9.16 wrapper runs `npm ci` and Vite. Spring Boot 3.3.5 serves the React build and the read-only API on the same port. Jackson loads and cleans the bundled [JSON](src/main/resources/service-usage.json) in memory at startup.
 
-## Reviewer walkthrough
+## Try the investigation
 
-1. Open the dashboard directly. The three totals cover the selected services and inclusive dates. Copy the URL to share those filters.
-2. Choose **Investigate search** on the default snapshot. The chart follows the flagged service and highlights the two weeks. Select a bar or use the arrow keys to read daily rates. Inspect the expanded records below.
-3. Select **All services for these dates** to compare failure counts. The **Service health** tiles show error rates across the same dates and switch services. **Reset** restores the whole snapshot.
+1. Select **search** in the Service dropdown. The request count falls from 44,817,354 across all services to 6,930,654 for search. **Reset** restores the full snapshot.
+2. Set **From** to October 17 and choose **Investigate search**. The weighted rate rose from 0.841% on October 17–23 to 2.695% on October 24–30. The change of 1.855 percentage points uses unrounded rates.
+3. Select the October 30 bar or use the arrow keys. The expanded **Daily observations** table shows 9,911 errors in 276,439 requests that day, giving 3.585%.
 
-The tiles stay comparable during drill-down by fetching an additional all-service report for the date range. This keeps one API contract but transfers more rows than a summary endpoint would.
+[See the same 14 records and totals in the API](http://127.0.0.1:8080/api/usage?service=search&from=2026-10-17&to=2026-10-30). The optional `service`, `from` and `to` filters apply to the report. Dates are inclusive. Invalid filters return HTTP 400. React requests a second report across all services for the same dates during drill-down, keeping the tiles comparable at the cost of transferring more rows.
 
-## API and metrics
+## Reading the numbers
 
-[GET /api/usage?service=search&from=2026-10-17&to=2026-10-30](http://127.0.0.1:8080/api/usage?service=search&from=2026-10-17&to=2026-10-30)
-
-All parameters are optional. Dates are inclusive and must fall within the snapshot. Invalid filters return HTTP 400. The response contains filtered observations, totals, services ranked by errors and a weekly comparison. Metadata always describes the full dataset.
-
-- Error rate (%) = 100 × total errors / total requests. A zero denominator is unavailable. The chart uses the same formula per day with gaps for missing days. Its heading identifies the service or group being plotted.
-- Recorded spend sums available USD amounts with BigDecimal. No valid costs means unavailable. Daily p95 is shown as recorded in milliseconds and never combined.
-- **Needs attention** compares each service's last seven calendar days ending on the selected end date against the preceding seven. Both weeks must be selected, have positive total requests and contain all seven distinct dates. Show the largest increase of at least 0.10 percentage points, breaking ties alphabetically. This is a triage heuristic, not an SLA. Missing coverage and below-threshold results have separate states.
+- **Total requests** sums requests in the selected observations. **Error rate** is 100 × total errors / total requests. The rate is unavailable when the request count is zero. Chart gaps indicate missing or unavailable rates.
+- **Recorded spend** sums valid USD costs with BigDecimal. If none are valid, spend is unavailable. The full snapshot records $16,860.28 and 168,255 errors.
+- **Needs attention** compares the seven calendar days ending on the selected end date with the previous seven for each selected service. Both weeks must fall within the selection, cover all seven distinct days and have positive request totals. The largest increase of at least 0.10 percentage points wins, with alphabetical tie-breaking. This is a triage heuristic. The dashboard distinguishes insufficient coverage from a change below the threshold.
 
 ## Data decisions
 
-Jackson reads the unchanged `src/main/resources/service-usage.json` at startup. Invalid dates, blank services or regions, missing or negative counts and errors exceeding requests fail startup.
+- Trimming and lowercasing with `Locale.ROOT` groups Payments-API with payments-api. Removing the exact October 12 duplicate after normalization leaves **240 observations from 241 rows across eight services**.
+- Two October 19 payments-api records share a region but differ in metrics. Both count toward totals and are flagged in input order. No record was reassigned to web-gateway, which lacks that date.
+- Two missing daily p95 values remain unavailable. Daily p95 values are never combined. Search’s unexplained −$130.28 on October 9 is excluded from spend. Each affected row keeps its other metrics.
 
-- Trim and lowercase services with Locale.ROOT. Remove exact normalized duplicates, including payments-api on October 12. **241 rows → 240 observations across eight services**.
-- Flag differing observations with the same date, service and region. Keep both in input order within a tie and include both in totals. On October 19 payments-api has two distinct ap-south-1 rows and web-gateway has no row. No reassignment is assumed.
-- Keep both missing latencies. Treat negative cost as unavailable, excluding search's unexplained −$130.28 on October 9. Keep the other metrics. The snapshot totals 44,817,354 requests, 168,255 errors and $16,860.28 recorded spend.
-
-With more history, compare each service against weekday and weekend baselines to distinguish recurring traffic patterns from unusual changes.
+With more history, I would compare each service against several weeks of matching weekdays to separate recurring traffic patterns from unusual changes.

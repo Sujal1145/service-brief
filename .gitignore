@@ -11,3 +11,13 @@ dist/
 .DS_Store
 Thumbs.db
 /service-usage.json
+.npmrc
+.mvn/settings.xml
+application-local.*
+*.jks
+*.p12
+*.bundle
+*.zip
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
